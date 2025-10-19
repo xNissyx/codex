@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>積み上げ棒グラフドラッグ&ドロップ</title>
+    <link rel="stylesheet" href="styles.css" />
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+  </head>
+  <body>
+    <header class="page-header">
+      <h1>積み上げ棒グラフのドラッグ＆ドロップ</h1>
+      <p>
+        縦軸は時間（秒）、横軸は組名です。Chart.jsベースの棒グラフでセグメントをドラッグし、他のスタックや空のスタックへ移動できます。
+      </p>
+    </header>
+    <main>
+      <section class="chart-wrapper">
+        <div class="chart-card">
+          <canvas
+            id="chartCanvas"
+            class="chart-canvas"
+            aria-label="積み上げ棒グラフ（時間・秒）"
+            role="img"
+          ></canvas>
+        </div>
+      </section>
+      <section
+        id="stackSummary"
+        class="stack-summary"
+        aria-label="各組の合計時間"
+      ></section>
+      <section class="legend" aria-label="凡例"></section>
+    </main>
+    <footer class="page-footer">
+      <button id="resetButton" type="button">初期状態にリセット</button>
+    </footer>
+    <script src="app.js"></script>
+  </body>
+</html>
