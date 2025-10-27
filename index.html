@@ -13,6 +13,18 @@
       <p>
         縦軸は時間（秒）、横軸は組名です。Chart.jsベースの棒グラフでセグメントをドラッグし、他のスタックや空のスタックへ移動できます。
       </p>
+      <div class="controls" role="group" aria-label="データ操作">
+        <label class="controls__file">
+          <span>Excelをアップロード:</span>
+          <input
+            id="uploadInput"
+            type="file"
+            accept=".xlsx,.xls,.xlsm,.xlsb"
+            aria-label="Excelファイルをアップロード"
+          />
+        </label>
+        <button id="downloadButton" type="button">現在のデータをダウンロード</button>
+      </div>
     </header>
     <main>
       <section class="chart-wrapper">
@@ -35,6 +47,7 @@
     <footer class="page-footer">
       <button id="resetButton" type="button">初期状態にリセット</button>
     </footer>
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
     <script src="app.js"></script>
   </body>
 </html>

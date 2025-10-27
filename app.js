@@ -2,45 +2,114 @@ const chartCanvas = document.getElementById("chartCanvas");
 const legendEl = document.querySelector(".legend");
 const resetButton = document.getElementById("resetButton");
 const summaryEl = document.getElementById("stackSummary");
+const uploadInput = document.getElementById("uploadInput");
+const downloadButton = document.getElementById("downloadButton");
 
-const initialStacks = [
+let initialStacks = [
   {
     id: "stack-1",
-    name: "青組",
+    name: "\u9752\u7d44",
     segments: [
-      { id: "segment-1", label: "資料作成", value: 1500, color: "#277DA1" },
-      { id: "segment-2", label: "レビュー", value: 720, color: "#F9844A" },
-      { id: "segment-3", label: "デプロイ準備", value: 960, color: "#43AA8B" }
+      { id: "segment-1", label: "\u8cc7\u6599\u4f5c\u6210", value: 1500, color: "#277DA1" },
+      { id: "segment-2", label: "\u30ec\u30d3\u30e5\u30fc", value: 720, color: "#F9844A" },
+      { id: "segment-3", label: "\u30c7\u30d7\u30ed\u30a4\u6e96\u5099", value: 960, color: "#43AA8B" }
     ]
   },
   {
     id: "stack-2",
-    name: "赤組",
+    name: "\u8d64\u7d44",
     segments: [
-      { id: "segment-4", label: "仕様確認", value: 1800, color: "#577590" },
-      { id: "segment-5", label: "顧客対応", value: 540, color: "#90BE6D" },
-      { id: "segment-6", label: "データ入力", value: 660, color: "#F9C74F" }
+      { id: "segment-4", label: "\u4ed5\u69d8\u78ba\u8a8d", value: 1800, color: "#577590" },
+      { id: "segment-5", label: "\u9867\u5ba2\u5bfe\u5fdc", value: 540, color: "#90BE6D" },
+      { id: "segment-6", label: "\u30c7\u30fc\u30bf\u5165\u529b", value: 660, color: "#F9C74F" }
     ]
   },
   {
     id: "stack-3",
-    name: "黄組",
+    name: "\u9ec4\u7d44",
     segments: [
-      { id: "segment-7", label: "リサーチ", value: 1320, color: "#4D908E" },
-      { id: "segment-8", label: "ドキュメント更新", value: 780, color: "#F72585" },
-      { id: "segment-9", label: "テスト実行", value: 1020, color: "#4361EE" }
+      { id: "segment-7", label: "\u30ea\u30b5\u30fc\u30c1", value: 1320, color: "#4D908E" },
+      { id: "segment-8", label: "\u30c9\u30ad\u30e5\u30e1\u30f3\u30c8\u66f4\u65b0", value: 780, color: "#F72585" },
+      { id: "segment-9", label: "\u30c6\u30b9\u30c8\u5b9f\u884c", value: 1020, color: "#4361EE" }
     ]
   },
   {
     id: "stack-4",
-    name: "未割り当て",
+    name: "\u672a\u5272\u308a\u5f53\u3066",
     segments: []
   }
 ];
 
+const colorPalette = [
+  "#277DA1",
+  "#577590",
+  "#4D908E",
+  "#43AA8B",
+  "#90BE6D",
+  "#F9C74F",
+  "#F9844A",
+  "#F8961E",
+  "#F3722C",
+  "#F94144",
+  "#9D4EDD",
+  "#4895EF"
+];
+
+const labelColorMap = new Map();
+let paletteIndex = 0;
+
+let idSeed = Date.now();
+
+// グローバルな連番から一意なIDを生成する
+function uniqueId(prefix) {
+  idSeed += 1;
+  return `${prefix}-${idSeed.toString(36)}`;
+}
+
+// ラベルと色の対応をリセットする
+function resetColorAssignments() {
+  labelColorMap.clear();
+  paletteIndex = 0;
+}
+
+// 要素名に対応する色を取得（未割り当てなら新規割り当て）
+function assignColorForElement(name) {
+  const key =
+    (name ?? "").toString().trim() || "\u672a\u5206\u985e";
+
+  if (!labelColorMap.has(key)) {
+    const color = colorPalette[paletteIndex % colorPalette.length];
+    labelColorMap.set(key, color);
+    paletteIndex += 1;
+  }
+
+  return labelColorMap.get(key);
+}
+
+// 既存のスタックデータから色の割り当てを学習する
+function primeColorAssignments(stacksSource) {
+  stacksSource.forEach((stack) => {
+    stack.segments.forEach((segment) => {
+      const key =
+        (segment.elementName ?? segment.label ?? "").toString().trim() ||
+        "\u672a\u5206\u985e";
+      if (segment.color) {
+        if (!labelColorMap.has(key)) {
+          labelColorMap.set(key, segment.color);
+        }
+      } else {
+        segment.color = assignColorForElement(key);
+      }
+    });
+  });
+}
+
 let stacks = cloneStacks(initialStacks);
 let chart;
 
+primeColorAssignments(initialStacks);
+
+// スタックの配列をディープコピーする
 function cloneStacks(source) {
   return source.map((stack) => ({
     id: stack.id,
@@ -51,11 +120,13 @@ function cloneStacks(source) {
 
 const numberFormatter = new Intl.NumberFormat("ja-JP");
 
+// 秒数を表示用の文字列に変換する
 function formatSeconds(value) {
   const safeValue = Math.max(0, Math.round(value));
-  return `${numberFormatter.format(safeValue)} 秒`;
+  return `${numberFormatter.format(safeValue)} \u79d2`;
 }
 
+// スタックの合計時間の最大値を計算する
 function calculateMaxTotal() {
   return stacks.reduce((max, stack) => {
     const total = stack.segments.reduce((sum, segment) => sum + segment.value, 0);
@@ -63,6 +134,7 @@ function calculateMaxTotal() {
   }, 0);
 }
 
+// グラフの目盛り幅を最大値から算出する
 function computeTickStep(maxValue, targetTickCount = 6) {
   if (maxValue <= 0) {
     return 1;
@@ -85,25 +157,154 @@ function computeTickStep(maxValue, targetTickCount = 6) {
   return stepFactor * magnitude;
 }
 
+// Excelセルの値を扱いやすい文字列へ正規化する
+function normaliseCellValue(value) {
+  if (value == null) {
+    return "";
+  }
+
+  if (typeof value === "string") {
+    return value.trim();
+  }
+
+  if (typeof value === "number") {
+    if (!Number.isFinite(value)) {
+      return "";
+    }
+    return value.toString();
+  }
+
+  return String(value).trim();
+}
+
+// 見出し文字列を比較用に整形する
+function normaliseHeader(value) {
+  return normaliseCellValue(value).replace(/\s+/g, "").toLowerCase();
+}
+
+// 数値として扱えるデータのみを抽出する
+function coerceToNumber(value) {
+  if (typeof value === "number") {
+    return Number.isFinite(value) ? value : null;
+  }
+
+  const text = normaliseCellValue(value).replace(/[^\d.+-]/g, "");
+  if (!text) {
+    return null;
+  }
+
+  const parsed = Number(text);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+// 候補の名前に一致する列インデックスを探す
+function findColumnIndex(headers, candidates) {
+  const normalisedCandidates = candidates.map((candidate) =>
+    normaliseHeader(candidate)
+  );
+
+  return headers.findIndex((header) => {
+    const normalisedHeader = normaliseHeader(header);
+    return normalisedCandidates.includes(normalisedHeader);
+  });
+}
+
+// Excelの行データを内部のスタック構造に変換する
+function buildStacksFromRows(rows) {
+  if (!Array.isArray(rows) || rows.length < 2) {
+    return [];
+  }
+
+  const headers = rows[0].map((cell) => normaliseCellValue(cell));
+  const processIndex = findColumnIndex(headers, ["\u5de5\u7a0b", "\u5de5\u7a0b\u540d", "\u30d7\u30ed\u30bb\u30b9"]);
+  const positionIndex = findColumnIndex(headers, ["\u4f5c\u696d\u4f4d\u7f6e", "\u4f4d\u7f6e", "\u30ed\u30b1\u30fc\u30b7\u30e7\u30f3"]);
+  const taskIndex = findColumnIndex(headers, ["\u8981\u7d20\u4f5c\u696d", "\u4f5c\u696d\u540d", "\u8981\u7d20"]);
+  const timeIndex = findColumnIndex(headers, ["\u6642\u9593", "\u79d2", "\u6240\u8981\u6642\u9593"]);
+
+  if (taskIndex === -1 || timeIndex === -1) {
+    return [];
+  }
+
+  const stackMap = new Map();
+
+  for (let i = 1; i < rows.length; i += 1) {
+    const row = rows[i];
+    if (!row) {
+      continue;
+    }
+
+    const taskName = normaliseCellValue(row[taskIndex]);
+    if (!taskName) {
+      continue;
+    }
+
+    const timeValue = coerceToNumber(row[timeIndex]);
+    if (timeValue == null) {
+      continue;
+    }
+
+    const processName =
+      processIndex !== -1 ? normaliseCellValue(row[processIndex]) : "";
+    const positionName =
+      positionIndex !== -1 ? normaliseCellValue(row[positionIndex]) : "";
+
+    const stackName = processName || "\u672a\u5206\u985e";
+    const segmentLabel = positionName
+      ? `${taskName}\uFF08${positionName}\uFF09`
+      : taskName;
+
+    const segment = {
+      id: uniqueId("segment"),
+      label: segmentLabel,
+      elementName: taskName,
+      position: positionName,
+      value: timeValue,
+      color: assignColorForElement(taskName)
+    };
+
+    if (!stackMap.has(stackName)) {
+      const newStack = {
+        id: uniqueId("stack"),
+        name: stackName,
+        segments: []
+      };
+      stackMap.set(stackName, newStack);
+    }
+
+    const targetStack = stackMap.get(stackName);
+    targetStack.segments.push(segment);
+  }
+
+  return Array.from(stackMap.values());
+}
+
+// Chart.jsに渡すデータセットを組み立てる
 function buildDatasets(labels) {
   const datasets = [];
 
   stacks.forEach((stack, stackIndex) => {
     stack.segments.forEach((segment, segmentIndex) => {
-      const data = labels.map(() => 0);
-      data[stackIndex] = segment.value;
+      const datasetData = labels.map(() => 0);
+      datasetData[stackIndex] = segment.value;
+
+      const baseLabel = segment.elementName ?? segment.label;
+      const backgroundColor = segment.color ?? assignColorForElement(baseLabel);
+      segment.color = backgroundColor;
+
+      const datasetOrder =
+        stackIndex * 100 + (stack.segments.length - segmentIndex);
 
       datasets.push({
         label: segment.label,
         segmentLabel: segment.label,
         segmentId: segment.id,
         ownerStackId: stack.id,
-        data,
-        backgroundColor: segment.color,
+        data: datasetData,
+        backgroundColor,
         borderRadius: 12,
         borderSkipped: false,
         stack: "time",
-        order: stackIndex * 100 + (stack.segments.length - segmentIndex)
+        order: datasetOrder
       });
     });
   });
@@ -111,6 +312,7 @@ function buildDatasets(labels) {
   return datasets;
 }
 
+// セグメントを指定されたスタックへ移動する
 function moveSegment({ fromStackId, toStackId, segmentId, insertIndex }) {
   if (!fromStackId || !toStackId) {
     return;
@@ -135,18 +337,26 @@ function moveSegment({ fromStackId, toStackId, segmentId, insertIndex }) {
   const [segment] = fromStack.segments.splice(segmentIndex, 1);
   const targetStack = stacks[toIndex];
 
-  let targetIndex =
+  // 挿入位置が指定されていなければ末尾に追加する
+  let desiredIndex =
     typeof insertIndex === "number" ? insertIndex : targetStack.segments.length;
 
-  if (fromStackId === toStackId && segmentIndex < targetIndex) {
-    targetIndex -= 1;
+  // 同じスタック内で下方向へ移動する場合は、抜き取り後の位置を補正する
+  const movedWithinSameStack = fromStackId === toStackId;
+  const removedBeforeInsert = segmentIndex < desiredIndex;
+  if (movedWithinSameStack && removedBeforeInsert) {
+    desiredIndex -= 1;
   }
 
-  targetIndex = Math.max(0, Math.min(targetStack.segments.length, targetIndex));
+  const clampedIndex = Math.max(
+    0,
+    Math.min(targetStack.segments.length, desiredIndex)
+  );
 
-  targetStack.segments.splice(targetIndex, 0, segment);
+  targetStack.segments.splice(clampedIndex, 0, segment);
 }
 
+// 凡例要素を最新の状態に描画する
 function renderLegend() {
   const legendEntries = new Map();
   stacks.forEach((stack) => {
@@ -175,6 +385,7 @@ function renderLegend() {
   });
 }
 
+// スタックごとの合計時間をカード状に表示する
 function renderSummaries() {
   summaryEl.innerHTML = "";
   stacks.forEach((stack) => {
@@ -188,13 +399,14 @@ function renderSummaries() {
 
     const totalEl = document.createElement("span");
     totalEl.className = "stack-summary__total";
-    totalEl.textContent = `合計：${formatSeconds(total)}`;
+    totalEl.textContent = `\u5408\u8a08\u6642\u9593: ${formatSeconds(total)}`;
 
     item.append(nameEl, totalEl);
     summaryEl.appendChild(item);
   });
 }
 
+// ドラッグ中の状態を保持するための作業用オブジェクト
 const dragState = {
   active: false,
   datasetIndex: null,
@@ -221,23 +433,30 @@ const dragHighlightPlugin = {
 
     const columnWidth = chartArea.width / labelsCount;
     const highlightLeft = chartArea.left + columnWidth * dragState.targetIndex;
+    const highlightWidth = columnWidth;
 
     ctx.save();
     ctx.fillStyle = "rgba(71, 162, 255, 0.12)";
     ctx.fillRect(
       highlightLeft,
       chartArea.top,
-      columnWidth,
+      highlightWidth,
       chartArea.bottom - chartArea.top
     );
 
     const stack = stacks[dragState.targetIndex];
     const yScale = scales.y;
     if (stack && yScale && typeof dragState.insertIndex === "number") {
+      // 挿入予定位置の累積値を計算し、水平ガイドラインを描画する
       let cumulative = 0;
-      for (let i = 0; i < Math.min(dragState.insertIndex, stack.segments.length); i += 1) {
-        const value = stack.segments[i]?.value ?? 0;
-        cumulative += Math.max(0, value);
+      const loopCount = Math.min(
+        dragState.insertIndex,
+        stack.segments.length
+      );
+      for (let i = 0; i < loopCount; i += 1) {
+        const previousSegment = stack.segments[i];
+        const previousValue = previousSegment?.value ?? 0;
+        cumulative += Math.max(0, previousValue);
       }
 
       let y = yScale.getPixelForValue(cumulative);
@@ -250,7 +469,7 @@ const dragHighlightPlugin = {
       ctx.lineWidth = 3;
       ctx.beginPath();
       ctx.moveTo(highlightLeft + 6, y);
-      ctx.lineTo(highlightLeft + columnWidth - 6, y);
+      ctx.lineTo(highlightLeft + highlightWidth - 6, y);
       ctx.stroke();
     }
 
@@ -258,6 +477,7 @@ const dragHighlightPlugin = {
   }
 };
 
+// 棒グラフ内にラベルと時間を描画するカスタムプラグイン
 const segmentLabelsPlugin = {
   id: "segmentLabels",
   afterDatasetsDraw(chartInstance) {
@@ -304,6 +524,7 @@ function getTargetStackIndex(event) {
     return null;
   }
 
+  // X座標からスタック列のインデックスを逆算する
   const xScale = chart.scales.x;
   if (!xScale) {
     return null;
@@ -328,6 +549,7 @@ function getTargetStackIndex(event) {
   return index;
 }
 
+// Y座標からスタック内の挿入位置（インデックス）を推定する
 function getTargetInsertIndex(event, stackIndex) {
   if (!chart || stackIndex == null || stackIndex < 0 || stackIndex >= stacks.length) {
     return null;
@@ -341,23 +563,23 @@ function getTargetInsertIndex(event, stackIndex) {
   }
 
   const pixel = event.offsetY;
-  let value = yScale.getValueForPixel(pixel);
+  let targetValue = yScale.getValueForPixel(pixel);
 
-  if (value == null || Number.isNaN(value)) {
+  if (targetValue == null || Number.isNaN(targetValue)) {
     return stack.segments.length;
   }
 
-  value = Math.max(0, value);
+  targetValue = Math.max(0, targetValue);
 
-  const total = stack.segments.reduce(
-    (sum, segment) => sum + Math.max(0, segment.value),
-    0
-  );
+  const totalValue = stack.segments.reduce((sum, segment) => {
+    const safeValue = Math.max(0, segment.value);
+    return sum + safeValue;
+  }, 0);
 
-  if (total > 0) {
-    value = Math.min(value, total);
+  if (totalValue > 0) {
+    targetValue = Math.min(targetValue, totalValue);
   } else {
-    value = 0;
+    targetValue = 0;
   }
 
   let cumulative = 0;
@@ -367,17 +589,17 @@ function getTargetInsertIndex(event, stackIndex) {
     cumulative += segmentValue;
 
     if (segmentValue === 0) {
-      if (value <= cumulative) {
+      if (targetValue <= cumulative) {
         return i + 1;
       }
       continue;
     }
 
     const midpoint = start + segmentValue / 2;
-    if (value < midpoint) {
+    if (targetValue < midpoint) {
       return i;
     }
-    if (value <= cumulative) {
+    if (targetValue <= cumulative) {
       return i + 1;
     }
   }
@@ -390,6 +612,7 @@ function handlePointerDown(event) {
     return;
   }
 
+  // クリック位置から最寄りのバー要素を取得する
   const elements = chart.getElementsAtEventForMode(
     event,
     "nearest",
@@ -401,9 +624,9 @@ function handlePointerDown(event) {
     return;
   }
 
-  const element = elements[0];
-  const datasetIndex = element.datasetIndex;
-  const dataIndex = element.index;
+  const nearestElement = elements[0];
+  const datasetIndex = nearestElement.datasetIndex;
+  const dataIndex = nearestElement.index;
   const dataset = chart.data.datasets[datasetIndex];
 
   if (!dataset || !dataset.data || dataset.data[dataIndex] <= 0) {
@@ -423,6 +646,7 @@ function handlePointerDown(event) {
     return;
   }
 
+  // 現在のカーソル位置から暫定的な挿入位置を計算する
   const initialInsertIndex = getTargetInsertIndex(event, dataIndex);
 
   dragState.active = true;
@@ -448,13 +672,14 @@ function handlePointerMove(event) {
   }
 
   const targetIndex = getTargetStackIndex(event);
-  const rawInsertIndex =
+  const calculatedInsertIndex =
     targetIndex != null ? getTargetInsertIndex(event, targetIndex) : null;
   const insertIndex =
-    typeof rawInsertIndex === "number" && Number.isFinite(rawInsertIndex)
-      ? rawInsertIndex
+    typeof calculatedInsertIndex === "number" && Number.isFinite(calculatedInsertIndex)
+      ? calculatedInsertIndex
       : null;
 
+  // 挿入先の列または位置に変化があれば描画を更新する
   if (
     targetIndex !== dragState.targetIndex ||
     insertIndex !== dragState.insertIndex
@@ -470,10 +695,9 @@ function handlePointerUp(event) {
     return;
   }
 
+  const fallbackTargetIndex = getTargetStackIndex(event);
   const targetIndex =
-    dragState.targetIndex != null
-      ? dragState.targetIndex
-      : getTargetStackIndex(event);
+    dragState.targetIndex != null ? dragState.targetIndex : fallbackTargetIndex;
 
   const { fromIndex, segmentId, pointerId } = dragState;
   const presetInsertIndex = dragState.insertIndex;
@@ -503,14 +727,16 @@ function handlePointerUp(event) {
     return;
   }
 
+  const fallbackInsertIndex = getTargetInsertIndex(event, targetIndex);
   const targetInsertIndex =
     typeof presetInsertIndex === "number"
       ? presetInsertIndex
-      : getTargetInsertIndex(event, targetIndex);
+      : fallbackInsertIndex;
 
   const fromStackId = stacks[fromIndex].id;
   const toStackId = stacks[targetIndex].id;
 
+  // 計算した位置へセグメントを移動させ、再描画する
   moveSegment({
     fromStackId,
     toStackId,
@@ -520,6 +746,7 @@ function handlePointerUp(event) {
   syncChart(false);
 }
 
+// ポインタ操作が中断された場合の後始末
 function handlePointerCancel(event) {
   if (!dragState.active) {
     return;
@@ -542,6 +769,7 @@ function handlePointerCancel(event) {
   chart.update();
 }
 
+// 内部データとChart.jsの表示を同期させる
 function syncChart(animate = true) {
   const labels = stacks.map((stack) => stack.name);
   const datasets = buildDatasets(labels);
@@ -561,11 +789,111 @@ function syncChart(animate = true) {
   renderLegend();
 }
 
+// 初期状態に戻す（色割り当ても初期化）
 function reset() {
+  resetColorAssignments();
+  primeColorAssignments(initialStacks);
   stacks = cloneStacks(initialStacks);
   syncChart();
 }
 
+async function handleFileUpload(event) {
+  const file = event.target.files?.[0];
+
+  if (!file) {
+    return;
+  }
+
+  if (typeof XLSX === "undefined") {
+    console.error("XLSX library is not available.");
+    event.target.value = "";
+    return;
+  }
+
+  try {
+    // ファイルを読み込み、最初のワークシートを取得する
+    const fileBuffer = await file.arrayBuffer();
+    const workbook = XLSX.read(fileBuffer, { type: "array" });
+    if (!workbook.SheetNames.length) {
+      console.warn("Uploaded workbook does not contain any sheets.");
+      return;
+    }
+
+    const firstSheetName = workbook.SheetNames[0];
+    const activeSheet = workbook.Sheets[firstSheetName];
+    const rows = XLSX.utils.sheet_to_json(activeSheet, { header: 1, defval: "" });
+
+    resetColorAssignments();
+    const parsedStacks = buildStacksFromRows(rows);
+
+    if (!parsedStacks.length) {
+      console.warn("No valid task rows were found in the uploaded sheet.");
+      return;
+    }
+
+    // 読み込んだデータを初期状態として保持し、表示を更新する
+    primeColorAssignments(parsedStacks);
+    initialStacks = cloneStacks(parsedStacks);
+    stacks = cloneStacks(parsedStacks);
+    syncChart();
+  } catch (error) {
+    console.error("Failed to import Excel file.", error);
+  } finally {
+    event.target.value = "";
+  }
+}
+
+function handleDownload() {
+  if (typeof XLSX === "undefined") {
+    console.error("XLSX library is not available.");
+    return;
+  }
+
+  const headerRow = [
+    "\u5de5\u7a0b",
+    "\u4f5c\u696d\u4f4d\u7f6e",
+    "\u8981\u7d20\u4f5c\u696d",
+    "\u6642\u9593"
+  ];
+  const worksheetRows = [headerRow];
+
+  stacks.forEach((stack) => {
+    const processName = stack.name ?? "";
+    stack.segments.forEach((segment) => {
+      worksheetRows.push([
+        processName,
+        segment.position ?? "",
+        segment.elementName ?? segment.label ?? "",
+        Number.isFinite(segment.value) ? segment.value : 0
+      ]);
+    });
+  });
+
+  const worksheet = XLSX.utils.aoa_to_sheet(worksheetRows);
+  // ダウンロード用のワークブックを生成して書き出す
+  const workbook = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(workbook, worksheet, "Stacks");
+
+  const workbookBuffer = XLSX.write(workbook, { bookType: "xlsx", type: "array" });
+  const blob = new Blob([workbookBuffer], {
+    type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+  });
+
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  const timestamp = new Date().toISOString().slice(0, 10);
+  link.download = `stack-data-${timestamp}.xlsx`;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+
+  setTimeout(() => {
+    URL.revokeObjectURL(url);
+  }, 1000);
+}
+
+// Chart.jsのインスタンスを初期化する
 function initialiseChart() {
   const labels = stacks.map((stack) => stack.name);
   const datasets = buildDatasets(labels);
@@ -611,7 +939,7 @@ function initialiseChart() {
           stacked: true,
           title: {
             display: true,
-            text: "組名"
+            text: "\u7d44\u540d"
           },
           grid: {
             display: false
@@ -622,7 +950,7 @@ function initialiseChart() {
           beginAtZero: true,
           title: {
             display: true,
-            text: "時間（秒）"
+            text: "\u6642\u9593\uFF08\u79D2\uFF09"
           },
           ticks: {
             stepSize,
@@ -651,4 +979,17 @@ chartCanvas.addEventListener("pointercancel", handlePointerCancel);
 
 resetButton.addEventListener("click", reset);
 
+if (uploadInput) {
+  uploadInput.addEventListener("change", handleFileUpload);
+}
+
+if (downloadButton) {
+  downloadButton.addEventListener("click", handleDownload);
+}
+
 initialiseChart();
+
+
+
+
+
